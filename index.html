@@ -47,6 +47,12 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 button,a.btn{border-radius:12px;cursor:pointer;box-shadow:0 6px 16px rgba(11,122,85,.3)}
 #msg{text-align:center;font-weight:600}
 #welcome p{line-height:1.3;max-width:420px}
+label.o.right{border-color:var(--go);background:rgba(22,163,116,.18)}
+label.o.wrong,label.o.wrong:has(input:checked){border-color:#d64545;background:rgba(214,69,69,.18)}
+.note{clear:both;margin:10px 0 0;font-weight:700}
+.note.good{color:var(--go)}
+.note.bad{color:#d64545}
+#msg{white-space:pre-line}
 </style>
 </head>
 <body>
@@ -69,6 +75,44 @@ button,a.btn{border-radius:12px;cursor:pointer;box-shadow:0 6px 16px rgba(11,122
 <p id="msg" aria-live="polite"></p>
 <a class="btn" id="send" target="_blank" rel="noopener" hidden>Send my result on WhatsApp</a>
 </main>
+<script type="text/python" id="grader">
+import ast, builtins, contextlib, io, re
+
+def grade(number, code):
+    given = {3: ["Ama"], 4: ["7", "5"]}.get(number, ["Ama"])
+    calls = []
+    def fake_input(prompt=""):
+        calls.append(prompt)
+        return given[min(len(calls), len(given)) - 1]
+    env = {"__builtins__": dict(vars(builtins), input=fake_input)}
+    out = io.StringIO()
+    try:
+        tree = ast.parse(code)
+        with contextlib.redirect_stdout(out):
+            exec(compile(tree, "answer", "exec"), env)
+    except BaseException as e:
+        return [0, "Your code has an error: " + type(e).__name__]
+    text = out.getvalue()
+    values = [v for k, v in env.items() if k != "__builtins__"]
+    words = " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+    def shown(x):
+        return re.search(r"(?<![\w.])" + re.escape(str(x)) + r"(?!\w|\.\d)", text) is not None
+    marks = 0
+    if number == 0:
+        marks = 5 if "welcome to python" in words else 0
+    elif number == 1:
+        strings = [v for v in values if isinstance(v, str) and v.strip()]
+        marks = 5 if any(v in text for v in strings) else 2 if strings else 0
+    elif number == 2:
+        nums = [v for v in values if type(v) in (int, float)]
+        sums = [a + b for i, a in enumerate(nums) for b in nums[i + 1:]]
+        marks = 5 if any(shown(s) for s in sums) else 2 if len(nums) >= 2 else 0
+    elif number == 3:
+        marks = 5 if calls and "Ama" in text else 2 if calls else 0
+    elif number == 4:
+        marks = 5 if len(calls) >= 2 and shown(12) else 2 if len(calls) >= 2 else 0
+    return [marks, {5: "Correct", 2: "Partly correct", 0: "Wrong output"}[marks]]
+</script>
 <script>
 const TEACHER = "233596346537";
 const DATA = [
@@ -153,6 +197,7 @@ $("start").onclick = () => {
   $("name").readOnly = true;
   $("start").hidden = true;
   $("welcome").hidden = false;
+  loadPython();
   setTimeout(() => {
     $("welcome").hidden = true;
     $("namecard").hidden = true;
@@ -162,8 +207,62 @@ $("start").onclick = () => {
     tick();
   }, 3600);
 };
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+let worker = null, ready = null;
+function within(promise, ms) {
+  return Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+}
+function ask(data) {
+  return new Promise((yes, no) => {
+    worker.onmessage = e => e.data.error ? no(new Error(e.data.error)) : yes(e.data.result);
+    worker.onerror = () => no(new Error("worker failed"));
+    worker.postMessage(data);
+  });
+}
+function loadPython() {
+  const source = `importScripts("${PYODIDE}pyodide.js");
+let py;
+onmessage = async e => {
+  try {
+    if (e.data.grader) {
+      py = await loadPyodide({indexURL: "${PYODIDE}"});
+      py.runPython(e.data.grader);
+      postMessage({result: true});
+    } else {
+      const r = py.globals.get("grade")(e.data.number, e.data.code);
+      postMessage({result: r.toJs()});
+      r.destroy();
+    }
+  } catch (err) { postMessage({error: String(err)}); }
+};`;
+  worker = new Worker(URL.createObjectURL(new Blob([source], {type: "text/javascript"})));
+  ready = within(ask({grader: $("grader").textContent}), 90000);
+  ready.catch(() => {});
+}
+async function markPractical(i, code) {
+  if (!code) return [0, "No answer"];
+  try {
+    if (!worker) loadPython();
+    await ready;
+  } catch {
+    worker.terminate(); worker = null;
+    return [null, "Could not be marked automatically"];
+  }
+  try {
+    return await within(ask({number: i, code}), 6000);
+  } catch {
+    worker.terminate(); worker = null;
+    return [0, "Your code did not finish running"];
+  }
+}
+function note(parent, text, good) {
+  const p = document.createElement("p");
+  p.className = "note " + (good ? "good" : "bad");
+  p.textContent = text;
+  parent.appendChild(p);
+}
 $("submit").onclick = () => finish(false);
-function finish(timeUp) {
+async function finish(timeUp) {
   if (done) return;
   const name = $("name").value.trim();
   const picks = Q.map((_, i) => document.querySelector(`input[name=q${i}]:checked`));
@@ -172,14 +271,36 @@ function finish(timeUp) {
     $("msg").textContent = "Please answer every question.";
     return;
   }
-  const score = picks.filter((p, i) => p && Number(p.value) === Q[i][2]).length;
   done = true;
   clearInterval(clock);
-  $("msg").textContent = (timeUp ? "Time is up. " : "") + `Objectives: ${score * 3}/75 marks. Your total out of 100% comes after your teacher marks the practicals. Now tap the button below to send it to your teacher.`;
   document.querySelectorAll("input, textarea, #submit").forEach(el => el.disabled = true);
-  $("send").href = `https://wa.me/${TEACHER}?text=` + encodeURIComponent(`Python test result\nName: ${name}\nObjectives: ${score * 3}/75\nPractical: ___/25 (5 marks each)\nTotal: ___/100%\n\nPractical answers:\n` + codes.map((c, i) => `\n${i + 1}. ${P[i]}\n${c || "(no answer)"}\n`).join(""));
+  let score = 0;
+  document.querySelectorAll("#qs fieldset").forEach((box, i) => {
+    const pick = picks[i], right = Q[i][2];
+    const good = pick !== null && Number(pick.value) === right;
+    const labels = box.querySelectorAll("label.o");
+    labels[right].classList.add("right");
+    if (good) score++;
+    else if (pick) pick.parentElement.classList.add("wrong");
+    note(box, good ? "✓ Correct (3/3)" : "✗ Wrong (0/3). Correct answer: " + Q[i][1][right], good);
+  });
+  $("msg").textContent = "Marking your practical answers. Please wait and keep this page open.";
+  const marks = [];
+  for (let i = 0; i < codes.length; i++) {
+    const [m, why] = await markPractical(i, codes[i]);
+    marks.push(m);
+    note($("p" + i).closest(".card"), (m === 5 ? "✓ " : "✗ ") + why + (m === null ? "" : ` (${m}/5)`), m === 5);
+  }
+  const complete = !marks.includes(null);
+  const practical = marks.reduce((a, m) => a + (m || 0), 0);
+  const total = score * 3 + practical;
+  const summary = complete
+    ? `Objectives: ${score * 3}/75\nPractical: ${practical}/25\nTotal: ${total}/100%`
+    : `Objectives: ${score * 3}/75\nPractical: teacher to mark\nTotal: pending`;
+  $("msg").textContent = (timeUp ? "Time is up.\n" : "") + summary + "\nNow send your result to your teacher.";
+  $("send").href = `https://wa.me/${TEACHER}?text=` + encodeURIComponent(`Python test result\nName: ${name}\n${summary}\n\nPractical answers:\n` + codes.map((c, i) => `\n${i + 1}. ${P[i]}\n${c || "(no answer)"}\nMarks: ${marks[i] === null ? "not marked" : marks[i] + "/5"}\n`).join(""));
   $("send").hidden = false;
-  $("send").scrollIntoView({block: "center"});
+  $("msg").scrollIntoView({block: "center"});
 }
 </script>
 </body>
