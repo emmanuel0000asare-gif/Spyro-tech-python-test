@@ -175,9 +175,9 @@ function finish(timeUp) {
   const score = picks.filter((p, i) => p && Number(p.value) === Q[i][2]).length;
   done = true;
   clearInterval(clock);
-  $("msg").textContent = (timeUp ? "Time is up. " : "") + `You scored ${score}/${Q.length}. Now tap the button below to send it to your teacher.`;
+  $("msg").textContent = (timeUp ? "Time is up. " : "") + `Objectives: ${score * 3}/75 marks. Your total out of 100% comes after your teacher marks the practicals. Now tap the button below to send it to your teacher.`;
   document.querySelectorAll("input, textarea, #submit").forEach(el => el.disabled = true);
-  $("send").href = `https://wa.me/${TEACHER}?text=` + encodeURIComponent(`Python test result\nName: ${name}\nMultiple choice: ${score}/${Q.length}\n\nPractical answers:\n` + codes.map((c, i) => `\n${i + 1}. ${P[i]}\n${c || "(no answer)"}\n`).join(""));
+  $("send").href = `https://wa.me/${TEACHER}?text=` + encodeURIComponent(`Python test result\nName: ${name}\nObjectives: ${score * 3}/75\nPractical: ___/25 (5 marks each)\nTotal: ___/100%\n\nPractical answers:\n` + codes.map((c, i) => `\n${i + 1}. ${P[i]}\n${c || "(no answer)"}\n`).join(""));
   $("send").hidden = false;
   $("send").scrollIntoView({block: "center"});
 }
