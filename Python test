@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Python test</title>
+<meta name="claude:search" content="A Python test with 25 multiple-choice and 5 code-writing questions on print, variables and input. Students enter a name, answer, see a score and can send it to their teacher on WhatsApp.">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--text:#17212b;--line:#c9d1d9;--go:#0b7a55;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--card:#1a232c;--text:#eef2f5;--line:#3a4753;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161c;--card:#1a232c;--text:#eef2f5;--line:#3a4753;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto}
+fieldset,.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 12px;padding:14px}
+legend{float:left;width:100%;margin-bottom:8px;font-weight:600;white-space:pre-wrap;padding:0}
+label.o{display:block;clear:both;padding:8px 0}
+input[type=text]{box-sizing:border-box;width:100%;padding:10px;font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px}
+button,a.btn{display:block;box-sizing:border-box;width:100%;padding:14px;border:0;border-radius:10px;background:var(--go);color:#fff;font:600 16px system-ui,sans-serif;text-align:center;text-decoration:none}
+#msg{min-height:24px}
+a.btn[hidden]{display:none}
+textarea{box-sizing:border-box;width:100%;padding:10px;font:14px/1.5 monospace;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px}
+#timer{position:sticky;top:env(safe-area-inset-top,0px);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:12px;text-align:center;font-weight:600}
+#welcome{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);text-align:center;animation:away .6s ease 3s forwards}
+#welcome p{margin:0;font-size:2rem;font-weight:700;color:var(--go);animation:pop 1.2s ease both}
+@keyframes pop{from{opacity:0;transform:translateY(30px) scale(.8)}to{opacity:1;transform:none}}
+@keyframes away{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#welcome p{animation:none}}
+#welcome[hidden]{display:none}
+#timer{white-space:pre-line;overflow-wrap:anywhere}
+#namecard[hidden]{display:none}
+#timer{background:linear-gradient(110deg,#0b7a55 35%,#16a374 50%,#0b7a55 65%);background-size:250% 100%;color:#fff;border:0;border-radius:14px;padding:14px;font-size:18px;animation:drop .7s ease both,shine 4s linear infinite}
+@keyframes drop{from{opacity:0;transform:translateY(-40px)}to{opacity:1;transform:none}}
+@keyframes shine{from{background-position:100% 0}to{background-position:-150% 0}}
+@media (prefers-reduced-motion:reduce){#timer{animation:none}}
+body{font-family:-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:600px}
+h1{margin:8px 0 4px;font-size:30px;letter-spacing:-.02em;padding-bottom:10px;border-bottom:4px solid var(--go)}
+h2{margin:28px 0 4px;font-size:21px}
+fieldset,.card{border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 4px 14px rgba(0,0,0,.07)}
+legend{font-size:17px;line-height:1.45}
+label.o{display:flex;align-items:center;gap:10px;margin-top:8px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+label.o:has(input:checked){border-color:var(--go);background:rgba(22,163,116,.14);font-weight:600}
+label.o input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--go)}
+input[type=text],textarea{margin-top:8px;border-radius:10px}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #16a374;outline-offset:2px}
+button,a.btn{border-radius:12px;cursor:pointer;box-shadow:0 6px 16px rgba(11,122,85,.3)}
+#msg{text-align:center;font-weight:600}
+#welcome p{line-height:1.3;max-width:420px}
+</style>
+</head>
+<body>
+<div id="welcome" hidden><p>Welcome To Spyro Tech Python Test</p></div>
+<main>
+<h1>Spyro Tech Python Test</h1>
+<p>Print, variables and input. Answer all 25 multiple-choice and 5 practical questions.</p>
+<div>
+<div class="card" id="namecard"><label>Your name<input type="text" id="name" autocomplete="name"></label></div>
+<button type="button" id="start">Start test (30 minutes)</button>
+<div id="test" hidden>
+<div id="timer" role="timer"></div>
+<div id="qs"></div>
+<h2>Practical questions</h2>
+<p>Type your Python code in each box.</p>
+<div id="ps"></div>
+<button type="button" id="submit">Submit test</button>
+</div>
+</div>
+<p id="msg" aria-live="polite"></p>
+<a class="btn" id="send" target="_blank" rel="noopener" hidden>Send my result on WhatsApp</a>
+</main>
+<script>
+const TEACHER = "233596346537";
+const DATA = [
+ ["Which shows text on the screen?","print()","input()","show()"],
+ ["What does print('Hello') show?","Hello","'Hello'","print"],
+ ["What does print('age') show?","age","The value of age","An error"],
+ ["What does print(2 + 3) show?","5","2 + 3","23"],
+ ["What does print('2 + 3') show?","2 + 3","5","23"],
+ ["Which line is written correctly?","print('Hi')","Print('Hi')","print 'Hi'"],
+ ["What does print('A', 'B') show?","A B","AB","A, B"],
+ ["What does print('Hi' + 'Ama') show?","HiAma","Hi Ama","Hi + Ama"],
+ ["Which stores 5 in x?","x = 5","5 = x","x == 5"],
+ ["What is a variable?","A name that stores a value","A kind of screen","A way to stop code"],
+ ["Which is a valid variable name?","my_age","2age","my age"],
+ ["x = 2\nx = 7\nprint(x)\nWhat is shown?","7","2","9"],
+ ["a = 3\nb = 4\nprint(a + b)\nWhat is shown?","7","34","a + b"],
+ ["name = 'Ama'\nprint(name)\nWhat is shown?","Ama","name","'Ama'"],
+ ["name = 'Ama'\nprint('name')\nWhat is shown?","name","Ama","An error"],
+ ["x = 10\nx = x + 1\nprint(x)\nWhat is shown?","11","10","101"],
+ ["Which asks the user to type something?","input()","print()","type()"],
+ ["What type of value does input() give back?","Text","A number","Nothing"],
+ ["Which saves the user's name?","name = input('Name? ')","input = name","name = print('Name? ')"],
+ ["In input('Town? '), what is 'Town? '?","The message the user sees","The user's answer","The variable name"],
+ ["The user types Sawla.\ntown = input('Town? ')\nprint(town)\nWhat is shown last?","Sawla","town","Town?"],
+ ["The user types 5.\nn = input()\nprint(n + n)\nWhat is shown?","55","10","n + n"],
+ ["Which turns typed text into a whole number?","int(input())","number(input())","print(input())"],
+ ["The user types 5.\nn = int(input())\nprint(n + 1)\nWhat is shown?","6","51","An error"],
+ ["The user types Kofi.\nname = input()\nprint('Hi', name)\nWhat is shown last?","Hi Kofi","Hi name","HiKofi"]
+];
+// move the correct answer to a different position in each question
+const Q = DATA.map(([q, right, a, b], i) => {
+  const k = (i * 2 + Math.floor(i / 3)) % 3, o = [a, b];
+  o.splice(k, 0, right);
+  return [q, o, k];
+});
+const $ = id => document.getElementById(id);
+const P = [
+ "Write code that prints Welcome to Python.",
+ "Store your town in a variable, then print it.",
+ "Store two numbers in variables, then print their sum.",
+ "Ask for the user's name, then print a greeting with the name.",
+ "Ask for two numbers, then print their total. Remember int()."
+];
+P.forEach((question, i) => {
+  const card = document.createElement("div");
+  card.className = "card";
+  const label = document.createElement("label");
+  label.textContent = (i + 1) + ". " + question;
+  const box = document.createElement("textarea");
+  box.id = "p" + i; box.rows = 4; box.maxLength = 300; box.spellcheck = false;
+  box.setAttribute("autocapitalize", "off");
+  box.setAttribute("autocorrect", "off");
+  label.appendChild(box);
+  card.appendChild(label);
+  $("ps").appendChild(card);
+});
+Q.forEach(([question, options], i) => {
+  const box = document.createElement("fieldset");
+  const title = document.createElement("legend");
+  title.textContent = (i + 1) + ". " + question;
+  box.appendChild(title);
+  options.forEach((text, j) => {
+    const label = document.createElement("label");
+    label.className = "o";
+    const radio = document.createElement("input");
+    radio.type = "radio"; radio.name = "q" + i; radio.value = j;
+    label.append(radio, " " + text);
+    box.appendChild(label);
+  });
+  $("qs").appendChild(box);
+});
+const MINUTES = 30;
+let endsAt = 0, clock = null, done = false;
+function tick() {
+  const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+  $("timer").textContent = $("name").value.trim() + "\nTime left: " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+  if (left === 0) finish(true);
+}
+$("start").onclick = () => {
+  if (!$("name").value.trim()) { $("msg").textContent = "Please enter your name first."; return; }
+  $("msg").textContent = "";
+  $("name").readOnly = true;
+  $("start").hidden = true;
+  $("welcome").hidden = false;
+  setTimeout(() => {
+    $("welcome").hidden = true;
+    $("namecard").hidden = true;
+    $("test").hidden = false;
+    endsAt = Date.now() + MINUTES * 60000;
+    clock = setInterval(tick, 500);
+    tick();
+  }, 3600);
+};
+$("submit").onclick = () => finish(false);
+function finish(timeUp) {
+  if (done) return;
+  const name = $("name").value.trim();
+  const picks = Q.map((_, i) => document.querySelector(`input[name=q${i}]:checked`));
+  const codes = P.map((_, i) => $("p" + i).value.trim());
+  if (!timeUp && (picks.includes(null) || codes.includes(""))) {
+    $("msg").textContent = "Please answer every question.";
+    return;
+  }
+  const score = picks.filter((p, i) => p && Number(p.value) === Q[i][2]).length;
+  done = true;
+  clearInterval(clock);
+  $("msg").textContent = (timeUp ? "Time is up. " : "") + `You scored ${score}/${Q.length}. Now tap the button below to send it to your teacher.`;
+  document.querySelectorAll("input, textarea, #submit").forEach(el => el.disabled = true);
+  $("send").href = `https://wa.me/${TEACHER}?text=` + encodeURIComponent(`Python test result\nName: ${name}\nMultiple choice: ${score}/${Q.length}\n\nPractical answers:\n` + codes.map((c, i) => `\n${i + 1}. ${P[i]}\n${c || "(no answer)"}\n`).join(""));
+  $("send").hidden = false;
+  $("send").scrollIntoView({block: "center"});
+}
+</script>
+</body>
+</html>
